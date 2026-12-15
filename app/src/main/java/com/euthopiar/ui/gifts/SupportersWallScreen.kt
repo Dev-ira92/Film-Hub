@@ -1,11 +1,5 @@
 package com.euthopiar.ui.gifts
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -59,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.euthopiar.core.BuildConfig as CoreBuildConfig
 import com.euthopiar.core.gifts.BmacSupporterEntry
-import com.euthopiar.data.common.DonationConfig
 import com.euthopiar.data.gifts.GiftManager
 import com.euthopiar.data.preferences.GlassStyle
 import com.euthopiar.data.sync.supabase.SupabaseSyncManager
@@ -115,11 +108,13 @@ fun SupportersWallScreen(
     val isLiquidGlass = LocalGlassStyle.current == GlassStyle.LIQUID
     val lightState = LocalLiquidLightState.current
 
+    val session by syncManager.sessionFlow.collectAsState()
     val wall by giftManager.supportersWall.collectAsState()
     var isLoading by remember { mutableStateOf(wall == null) }
     var isRefreshing by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var activeFilter by remember { mutableStateOf(SupporterFilterTab.ALL) }
+    var showSupportChooser by remember { mutableStateOf(false) }
 
     fun loadWall(isManual: Boolean) {
         coroutineScope.launch {
@@ -132,22 +127,6 @@ fun SupportersWallScreen(
                 if (wall == null) {
                     loadError = "Unable to load the supporters wall right now."
                 }
-            }
-        }
-    }
-
-    fun openSupportLink() {
-        val opened = runCatching {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(DonationConfig.BUY_ME_A_COFFEE_URL)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        }.isSuccess
-        if (!opened) {
-            runCatching {
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("Buy Me a Coffee", DonationConfig.BUY_ME_A_COFFEE_URL))
-                Toast.makeText(context, "Support link copied to clipboard", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -277,8 +256,8 @@ fun SupportersWallScreen(
                                     liquidSwellScale = 1.03f,
                                     frostedScaleDown = EuthopiarMotionTokens.PressScaleLarge,
                                     role = Role.Button,
-                                    onClickLabel = "Support on Buy Me a Coffee",
-                                    onClick = ::openSupportLink,
+                                    onClickLabel = "Support Euthopiar",
+                                    onClick = { showSupportChooser = true },
                                 )
                                 .clip(ShapeFull)
                                 .background(if (isLiquidGlass) Color.White.copy(alpha = 0.96f) else Color.White)
@@ -296,7 +275,7 @@ fun SupportersWallScreen(
                                     modifier = Modifier.size(15.dp),
                                 )
                                 Text(
-                                    text = "Buy Me a Coffee",
+                                    text = "Support Euthopiar",
                                     style = AppGlassTypography.primaryButton.copy(fontSize = 13.sp),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -525,7 +504,7 @@ fun SupportersWallScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Verified Buy Me a Coffee members and one-time supporters appear here automatically with their tier badge. Email addresses are never displayed.",
+                        text = "Verified Buy Me a Coffee and Razorpay members and one-time supporters appear here automatically with their tier badge. Email addresses are never displayed.",
                         style = AppGlassTypography.body.copy(
                             fontSize = 13.sp,
                             color = SettingsTokens.TextWhite72,
@@ -576,11 +555,18 @@ fun SupportersWallScreen(
         // Quiet privacy footer
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            text = "Names and public notes come directly from Buy Me a Coffee. Emails remain strictly private.",
+            text = "Names and public notes come from verified supporter contributions. Emails remain strictly private.",
             style = AppGlassTypography.caption.copy(
                 fontSize = 11.sp,
                 color = SettingsTokens.TextWhite42,
             ),
+        )
+    }
+
+    if (showSupportChooser) {
+        SupportProviderChooserDialog(
+            userEmail = session?.email,
+            onDismiss = { showSupportChooser = false },
         )
     }
 }

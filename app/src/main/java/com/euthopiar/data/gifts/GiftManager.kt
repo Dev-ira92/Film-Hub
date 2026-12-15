@@ -26,6 +26,7 @@ import com.euthopiar.core.gifts.GiftStatus
 import com.euthopiar.core.gifts.MintGiftReceiptEnvelope
 import com.euthopiar.core.gifts.ReceiptVerificationResult
 import com.euthopiar.core.gifts.SupabaseGiftClient
+import com.euthopiar.core.gifts.SupporterVaultRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -282,6 +283,8 @@ class GiftManager private constructor(private val context: Context) {
             }
 
             val syncPayload = syncRes.getOrThrow()
+            val prevRevokedCount = _grants.value.count { it.statusEnum == GiftStatus.REVOKED }
+            val nextRevokedCount = syncPayload.grants.count { it.statusEnum == GiftStatus.REVOKED }
             lastEntitlementCheckAtMs = System.currentTimeMillis()
             _grants.value = syncPayload.grants
             val unopenedCount = syncPayload.grants.count { it.statusEnum == GiftStatus.UNOPENED }
@@ -311,6 +314,9 @@ class GiftManager private constructor(private val context: Context) {
                         unopenedCount = unopenedCount,
                         isOfflineDegraded = false,
                     ).withBundledCatalogIfAllAccess(PixelArtCatalog.allBundledCosmeticDescriptors())
+                    if (nextRevokedCount > prevRevokedCount || (!resolved.hasAnyCosmetics && currentSnapshot.hasAnyCosmetics)) {
+                        SupporterVaultRegistry.bridge.clearVaultCache()
+                    }
                     _entitlements.value = resolved
                     Result.success(resolved)
                 }
@@ -447,6 +453,7 @@ class GiftManager private constructor(private val context: Context) {
         _pendingEquipPromptGrant.value = null
         _clockTamperDetected.value = false
         _lastSyncError.value = null
+        SupporterVaultRegistry.bridge.clearVaultCache()
         context.giftsDataStore.edit { prefs ->
             prefs.remove(Keys.RECEIPT_USER_ID)
             prefs.remove(Keys.RECEIPT_PAYLOAD_B64)
@@ -496,7 +503,8 @@ class GiftManager private constructor(private val context: Context) {
         internal fun grantHasEquippableCosmetics(grant: GiftGrantRecord): Boolean =
             grant.entitlements.any { ent ->
                 (ent is GiftEntitlement.CosmeticUnlock &&
-                    (ent.slot == CosmeticSlot.AVATAR_PRESET || ent.slot == CosmeticSlot.PIXEL_BANNER)) ||
+                    (ent.slot == CosmeticSlot.AVATAR_PRESET ||
+                        ent.slot == CosmeticSlot.PIXEL_BANNER)) ||
                     (ent is GiftEntitlement.FeatureUnlock &&
                         (ent.key == EntitlementSnapshot.ALL_COSMETICS_ACCESS_FEATURE ||
                             ent.key == EntitlementSnapshot.CREATOR_ALL_ACCESS_FEATURE))
@@ -520,10 +528,10 @@ class GiftManager private constructor(private val context: Context) {
             "ALREADY_REDEEMED", "ALREADY_REDEEMED_BY_YOU", "CAMPAIGN_ALREADY_CLAIMED" -> "You have already redeemed this gift on this Google account."
             "LIFETIME_GIFT_ALREADY_OWNED" -> "You already have everything in this gift unlocked on your account — no code was consumed."
             "GIFT_REVOKED" -> "This gift is no longer active."
-            "INVALID_OR_UNAVAILABLE_CLAIM" -> "No matching supporter receipt found. Double-check your Buy Me a Coffee email and Receipt ID."
+            "INVALID_OR_UNAVAILABLE_CLAIM" -> "No matching supporter receipt found. Double-check your support email and Receipt / Payment ID."
             "CLAIM_ALREADY_USED" -> "That supporter receipt has already been linked to an account."
-            "ALREADY_CLAIMED_ON_THIS_ACCOUNT" -> "This Buy Me a Coffee perk is already active on your current Google account."
-            "CLAIM_OWNED_BY_OTHER_ACCOUNT" -> "This Buy Me a Coffee perk is active on another Google account. Confirm transfer to move perks here and remove them from the old account."
+            "ALREADY_CLAIMED_ON_THIS_ACCOUNT" -> "This supporter perk is already active on your current Google account."
+            "CLAIM_OWNED_BY_OTHER_ACCOUNT" -> "This supporter perk is active on another Google account. Confirm transfer to move perks here and remove them from the old account."
             "TRANSFER_COOLDOWN_ACTIVE" -> "Supporter perks can only be shifted between accounts once every 7 days."
             "CHOICES_REQUIRED" -> "Choose your Tier 2 supporter rewards before unlocking this pack."
             "INVALID_CHOICE_COUNT" -> "Please select the required number of unowned rewards for every category."

@@ -709,8 +709,8 @@ private fun toggleSelection(
 }
 
 private fun formatSlotTitle(slotKey: String): String = when (slotKey.trim().lowercase()) {
-    "avatar_preset" -> "Avatars"
-    "pixel_banner" -> "Pixel Art Scenes"
+    CosmeticSlot.AVATAR_PRESET.wireName -> "Avatars"
+    CosmeticSlot.PIXEL_BANNER.wireName -> "Pixel Art Scenes"
     else -> slotKey.replace('_', ' ').split(' ').joinToString(" ") { w ->
         w.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
     }
