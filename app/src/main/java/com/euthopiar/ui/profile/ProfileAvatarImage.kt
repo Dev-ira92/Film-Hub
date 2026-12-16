@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -171,36 +172,68 @@ fun GiftedAvatarThumbnail(
     artUrl: String? = null,
     contentDescription: String? = label,
     animate: Boolean = true,
+    usePreviewTeaser: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val vaultRevision by com.euthopiar.core.gifts.SupporterVaultRegistry.bridge.vaultRevision.collectAsState()
     val isAnimatedSprite = remember(avatarKey, artUrl) {
         artUrl.isNullOrBlank() && com.euthopiar.data.gifts.PixelArtCatalog.isAnimatedAvatar(avatarKey)
     }
 
     if (isAnimatedSprite) {
+        val hasCachedVaultSheet = remember(avatarKey, vaultRevision) {
+            com.euthopiar.data.gifts.PixelArtCatalog.resolveCachedVaultFile(avatarKey) != null
+        }
+        val previewTeaserUrl = remember(avatarKey, usePreviewTeaser, hasCachedVaultSheet) {
+            if (usePreviewTeaser && !hasCachedVaultSheet) {
+                com.euthopiar.data.gifts.PixelArtCatalog.resolvePreviewTeaserUrl(avatarKey)
+            } else {
+                null
+            }
+        }
+        var previewTeaserFailed by remember(previewTeaserUrl) { mutableStateOf(false) }
+
+        if (previewTeaserUrl != null && !previewTeaserFailed) {
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(previewTeaserUrl)
+                    .size(192)
+                    .build(),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.None,
+                onError = { previewTeaserFailed = true },
+                modifier = modifier,
+            )
+            return
+        }
+
         val bundledAvatar = remember(avatarKey, label) {
             com.euthopiar.data.gifts.PixelArtCatalog.resolveAvatar(avatarKey, label)
         }
         AnimatedPixelAvatarImage(
             bundled = bundledAvatar,
             animate = animate,
+            vaultRevision = vaultRevision,
             contentDescription = contentDescription,
             modifier = modifier,
         )
         return
     }
 
-    val resolvedAssetOrRemoteUri = remember(avatarKey, artUrl) {
+    val resolvedAssetOrRemoteModel: Any? = remember(avatarKey, artUrl, usePreviewTeaser, vaultRevision) {
         artUrl?.takeIf { it.isNotBlank() }
+            ?: com.euthopiar.data.gifts.PixelArtCatalog.resolveCachedVaultFile(avatarKey)
+            ?: (if (usePreviewTeaser) com.euthopiar.data.gifts.PixelArtCatalog.resolvePreviewTeaserUrl(avatarKey) else null)
             ?: com.euthopiar.data.gifts.PixelArtCatalog.resolveBundledAvatarAssetUri(avatarKey)
     }
-    var useSpriteFallback by remember(resolvedAssetOrRemoteUri) { mutableStateOf(false) }
+    var useSpriteFallback by remember(resolvedAssetOrRemoteModel, vaultRevision) { mutableStateOf(false) }
 
-    if (resolvedAssetOrRemoteUri != null && !useSpriteFallback) {
+    if (resolvedAssetOrRemoteModel != null && !useSpriteFallback) {
         AsyncImage(
             model = ImageRequest.Builder(context)
-                .data(resolvedAssetOrRemoteUri)
+                .data(resolvedAssetOrRemoteModel)
                 .size(192)
                 .build(),
             contentDescription = contentDescription,
@@ -223,13 +256,14 @@ fun GiftedAvatarThumbnail(
 }
 
 /**
- * Draw-only nearest-neighbor sprite animator for bundled pixel-art avatars.
+ * Draw-only nearest-neighbor sprite animator for protected/bundled pixel-art avatars.
  * Decodes frames off the Main Thread and honors `LocalReduceMotion`.
  */
 @Composable
 private fun AnimatedPixelAvatarImage(
     bundled: com.euthopiar.data.gifts.BundledGiftedAvatar,
     animate: Boolean,
+    vaultRevision: Int,
     contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
@@ -237,7 +271,7 @@ private fun AnimatedPixelAvatarImage(
     val reduceMotion = LocalReduceMotion.current
     val wantsAnimation = animate && !reduceMotion && bundled.frameCount > 1 && !bundled.spriteSheetAssetPath.isNullOrBlank()
 
-    val initialFrames = remember(bundled.key, wantsAnimation) {
+    val initialFrames = remember(bundled.key, wantsAnimation, vaultRevision) {
         if (wantsAnimation) {
             com.euthopiar.data.gifts.PixelArtCatalog.peekCachedAvatarFrames(bundled.key)
                 ?: com.euthopiar.data.gifts.PixelArtCatalog.peekCachedAvatarFirstFrame(bundled.key)?.let(::listOf)
@@ -250,8 +284,8 @@ private fun AnimatedPixelAvatarImage(
     val frames by produceState(
         initialValue = initialFrames,
         key1 = bundled.key,
-        key2 = bundled.spriteSheetAssetPath,
-        key3 = wantsAnimation,
+        key2 = wantsAnimation,
+        key3 = vaultRevision,
     ) {
         value = if (wantsAnimation) {
             com.euthopiar.data.gifts.PixelArtCatalog.loadAvatarFramesAsync(context, bundled.key)

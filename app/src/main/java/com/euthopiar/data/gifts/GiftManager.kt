@@ -261,6 +261,7 @@ class GiftManager private constructor(private val context: Context) {
         val currentSnapshot = _entitlements.value
 
         if (!forceRefresh && !needsOfflineOrVersionCheck && (nowWall - lastEntitlementCheckAtMs) < VERSION_CHECK_MIN_INTERVAL_MS) {
+            scheduleVaultPrefetchIfNeeded(giftClient, currentSnapshot, _grants.value)
             return@withLock Result.success(currentSnapshot)
         }
 
@@ -271,6 +272,7 @@ class GiftManager private constructor(private val context: Context) {
                 lastEntitlementCheckAtMs = System.currentTimeMillis()
                 val remoteVer = versionRes.getOrNull()
                 if (versionRes.isSuccess && remoteVer == currentSnapshot.entitlementVersion) {
+                    scheduleVaultPrefetchIfNeeded(giftClient, currentSnapshot, _grants.value)
                     return@withLock Result.success(currentSnapshot)
                 }
             }
@@ -316,8 +318,10 @@ class GiftManager private constructor(private val context: Context) {
                     ).withBundledCatalogIfAllAccess(PixelArtCatalog.allBundledCosmeticDescriptors())
                     if (nextRevokedCount > prevRevokedCount || (!resolved.hasAnyCosmetics && currentSnapshot.hasAnyCosmetics)) {
                         SupporterVaultRegistry.bridge.clearVaultCache()
+                        PixelArtCatalog.clearDecodedCaches()
                     }
                     _entitlements.value = resolved
+                    scheduleVaultPrefetchIfNeeded(giftClient, resolved, syncPayload.grants)
                     Result.success(resolved)
                 }
                 is ReceiptVerificationResult.Rejected -> {
@@ -407,7 +411,12 @@ class GiftManager private constructor(private val context: Context) {
         val res = giftClient.finalizeGrantChoices(grantId, selectedBySlot)
         if (res.isSuccess) {
             val finalized = res.getOrThrow()
-            syncWithServer(giftClient, currentUserId, forceRefresh = true)
+            val synced = syncWithServer(giftClient, currentUserId, forceRefresh = true).getOrNull()
+            if (synced != null) {
+                val retained = collectEntitledVaultKeys(synced, _grants.value)
+                SupporterVaultRegistry.bridge.pruneCacheExcept(retained)
+                PixelArtCatalog.clearDecodedCaches()
+            }
             if (offerGlobalEquipPrompt) {
                 maybeOfferEquipPrompt(finalized)
             }
@@ -454,6 +463,7 @@ class GiftManager private constructor(private val context: Context) {
         _clockTamperDetected.value = false
         _lastSyncError.value = null
         SupporterVaultRegistry.bridge.clearVaultCache()
+        PixelArtCatalog.clearDecodedCaches()
         context.giftsDataStore.edit { prefs ->
             prefs.remove(Keys.RECEIPT_USER_ID)
             prefs.remove(Keys.RECEIPT_PAYLOAD_B64)
@@ -465,6 +475,64 @@ class GiftManager private constructor(private val context: Context) {
             prefs.remove(Keys.ANCHOR_WALL_MS)
             prefs.remove(Keys.ANCHOR_ELAPSED_MS)
         }
+    }
+
+    fun ensureVaultAssetsCached(
+        giftClient: SupabaseGiftClient,
+        keys: Collection<String>,
+    ) {
+        if (keys.isEmpty()) return
+        val bridge = SupporterVaultRegistry.bridge
+        if (!bridge.isOfficialBuild) return
+        val missing = keys.map { it.trim().lowercase() }.filter { it.isNotEmpty() && bridge.getCachedAssetFile(it) == null }
+        if (missing.isEmpty()) return
+        scope.launch {
+            val token = giftClient.getValidAccessToken() ?: return@launch
+            bridge.prefetchAssets(missing, token)
+        }
+    }
+
+    private fun scheduleVaultPrefetchIfNeeded(
+        giftClient: SupabaseGiftClient,
+        snapshot: EntitlementSnapshot,
+        grants: List<GiftGrantRecord>,
+    ) {
+        val keysToCache = collectEntitledVaultKeys(snapshot, grants)
+        if (keysToCache.isNotEmpty()) {
+            ensureVaultAssetsCached(giftClient, keysToCache)
+        }
+    }
+
+    private fun collectEntitledVaultKeys(
+        snapshot: EntitlementSnapshot,
+        grants: List<GiftGrantRecord>,
+    ): Set<String> {
+        val out = LinkedHashSet<String>()
+        snapshot.unlockedPixelBanners().forEach { out.add(it.key.trim().lowercase()) }
+        snapshot.unlockedAvatars().forEach { out.add(it.key.trim().lowercase()) }
+
+        // Include cosmetics inside unopened packs & pending Tier 2 choice slots so unboxing/picking renders full art
+        val bundled by lazy(LazyThreadSafetyMode.NONE) { PixelArtCatalog.allBundledCosmeticDescriptors() }
+        for (grant in grants) {
+            if (grant.statusEnum != GiftStatus.ACTIVE && grant.statusEnum != GiftStatus.UNOPENED) continue
+            for (ent in grant.entitlements) {
+                if (ent is GiftEntitlement.CosmeticUnlock) {
+                    out.add(ent.key.trim().lowercase())
+                } else if (ent is GiftEntitlement.FeatureUnlock &&
+                    (ent.key == EntitlementSnapshot.ALL_COSMETICS_ACCESS_FEATURE ||
+                        ent.key == EntitlementSnapshot.CREATOR_ALL_ACCESS_FEATURE)
+                ) {
+                    bundled.values.flatten().forEach { out.add(it.key.trim().lowercase()) }
+                }
+            }
+            val pending = grant.pendingSlotChoices.orEmpty()
+            for ((slotKey, quota) in pending) {
+                if (quota <= 0) continue
+                val slotEnum = CosmeticSlot.fromWire(slotKey) ?: continue
+                bundled[slotEnum].orEmpty().forEach { out.add(it.key.trim().lowercase()) }
+            }
+        }
+        return out
     }
 
     private fun maybeOfferEquipPrompt(grant: GiftGrantRecord) {

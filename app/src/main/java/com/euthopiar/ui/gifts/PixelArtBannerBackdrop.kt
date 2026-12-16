@@ -18,8 +18,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +51,7 @@ import kotlin.math.roundToInt
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.euthopiar.core.gifts.CosmeticSlot
+import com.euthopiar.core.gifts.SupporterVaultRegistry
 import com.euthopiar.data.gifts.BundledPixelBanner
 import com.euthopiar.data.gifts.LocalEntitlements
 import com.euthopiar.data.gifts.PixelArtCatalog
@@ -71,6 +74,7 @@ fun PixelArtBannerBackdrop(
     modifier: Modifier = Modifier,
     requireEntitlementCheck: Boolean = true,
     animate: Boolean = true,
+    usePreviewTeaser: Boolean = false,
     topScrimAlpha: Float = 0.42f,
     bottomScrimAlpha: Float = 0.68f,
     horizontalLeftScrimAlpha: Float = 0.56f,
@@ -92,6 +96,7 @@ fun PixelArtBannerBackdrop(
             bundled = bundled,
             remoteArtUrl = unlockedItem?.artUrl,
             animate = animate,
+            usePreviewTeaser = usePreviewTeaser,
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
         )
@@ -148,11 +153,13 @@ fun PixelBannerBitmapImage(
     bundled: BundledPixelBanner,
     remoteArtUrl: String? = null,
     animate: Boolean = true,
+    usePreviewTeaser: Boolean = false,
     contentDescription: String? = bundled.title,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val reduceMotion = LocalReduceMotion.current
+    val vaultRevision by SupporterVaultRegistry.bridge.vaultRevision.collectAsState()
 
     if (!remoteArtUrl.isNullOrBlank()) {
         AsyncImage(
@@ -167,11 +174,37 @@ fun PixelBannerBitmapImage(
         return
     }
 
+    val hasCachedVaultSheet = remember(bundled.key, vaultRevision) {
+        PixelArtCatalog.resolveCachedVaultFile(bundled.key) != null
+    }
+    val previewTeaserUrl = remember(bundled.key, usePreviewTeaser, hasCachedVaultSheet) {
+        if (usePreviewTeaser && !hasCachedVaultSheet) {
+            PixelArtCatalog.resolvePreviewTeaserUrl(bundled.key)
+        } else {
+            null
+        }
+    }
+    var previewTeaserFailed by remember(previewTeaserUrl) { mutableStateOf(false) }
+
+    if (previewTeaserUrl != null && !previewTeaserFailed) {
+        AsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(previewTeaserUrl)
+                .build(),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            filterQuality = FilterQuality.None,
+            onError = { previewTeaserFailed = true },
+            modifier = modifier,
+        )
+        return
+    }
+
     val wantsAnimation = animate && !reduceMotion && bundled.frameCount > 1 && !bundled.spriteSheetAssetPath.isNullOrBlank()
 
     // Non-blocking frame loading: static thumbnails decode ONLY frame 0 on a background thread;
     // animated showcases decode full sprite sheets off-thread so navigation transitions stay 60-120 FPS.
-    val initialFrames = remember(bundled.key, wantsAnimation) {
+    val initialFrames = remember(bundled.key, wantsAnimation, vaultRevision) {
         if (wantsAnimation) {
             PixelArtCatalog.peekCachedBannerFrames(bundled.key)
                 ?: PixelArtCatalog.peekCachedBannerFirstFrame(bundled.key)?.let(::listOf)
@@ -184,8 +217,8 @@ fun PixelBannerBitmapImage(
     val frames by produceState(
         initialValue = initialFrames,
         key1 = bundled.key,
-        key2 = bundled.spriteSheetAssetPath,
-        key3 = wantsAnimation,
+        key2 = wantsAnimation,
+        key3 = vaultRevision,
     ) {
         value = if (wantsAnimation) {
             PixelArtCatalog.loadBannerFramesAsync(context, bundled.key)

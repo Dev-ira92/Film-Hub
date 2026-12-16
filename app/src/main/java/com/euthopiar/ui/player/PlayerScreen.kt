@@ -9,6 +9,11 @@ import android.view.LayoutInflater
 import android.view.WindowManager
 import android.widget.FrameLayout
 import com.euthopiar.MainActivity
+import com.euthopiar.data.preferences.PreferencesRepository
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -110,6 +115,8 @@ fun PlayerScreen(
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
+    val preferencesRepository = remember(context) { PreferencesRepository.getInstance(context.applicationContext) }
+    val activeBrightnessOverrideRef = remember { AtomicReference<Float?>(null) }
     val uiState by viewModel.uiState.collectAsState()
     val isInPip by PipController.isInPipMode.collectAsState()
     val isPipSupported by PipController.isPipSupported.collectAsState()
@@ -270,6 +277,28 @@ fun PlayerScreen(
         }
     }
 
+    // Restore recent (<= 2h) manual player brightness override if present; otherwise stay on System Brightness
+    LaunchedEffect(activity) {
+        val window = activity?.window ?: return@LaunchedEffect
+        val (savedBrightness, savedUpdatedAtMs) = preferencesRepository.getSavedPlayerBrightness()
+        val restored = PlayerBrightnessHelper.resolveInitialPlayerBrightness(
+            savedBrightness = savedBrightness,
+            savedUpdatedAtMs = savedUpdatedAtMs,
+            nowMs = System.currentTimeMillis(),
+        )
+        if (restored != null) {
+            activeBrightnessOverrideRef.set(restored)
+            val lp = window.attributes
+            lp.screenBrightness = restored
+            window.attributes = lp
+        } else {
+            activeBrightnessOverrideRef.set(null)
+            if (savedBrightness >= 0f || savedUpdatedAtMs > 0L) {
+                preferencesRepository.clearSavedPlayerBrightness()
+            }
+        }
+    }
+
     // Forced Immersive Landscape Setup & Teardown (pure #000000 AMOLED canvas including cutout band)
     DisposableEffect(activity) {
         val window = activity?.window
@@ -300,7 +329,19 @@ fun PlayerScreen(
         }
 
         onDispose {
-            // Restore original orientation and window attributes
+            // Sliding 2-hour TTL: refresh timestamp on exit if an explicit override was used during playback
+            val lastUsedOverride = activeBrightnessOverrideRef.get()
+            if (lastUsedOverride != null) {
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    runCatching {
+                        preferencesRepository.setSavedPlayerBrightness(
+                            brightness = lastUsedOverride,
+                            updatedAtMs = System.currentTimeMillis(),
+                        )
+                    }
+                }
+            }
+            // Restore original orientation and System Brightness for the rest of the app
             activity?.requestedOrientation = originalOrientation
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             if (window != null) {
@@ -613,6 +654,17 @@ fun PlayerScreen(
                 onPinchScaleChanged = { scale -> videoSurfaceScale = scale },
                 onPinchGestureActiveChanged = { active -> isPinchGestureInProgress = active },
                 onLockedScreenTap = { triggerShowUnlockButton() },
+                onBrightnessAdjusted = { newLevel ->
+                    activeBrightnessOverrideRef.set(newLevel)
+                    coroutineScope.launch(Dispatchers.IO) {
+                        runCatching {
+                            preferencesRepository.setSavedPlayerBrightness(
+                                brightness = newLevel,
+                                updatedAtMs = System.currentTimeMillis(),
+                            )
+                        }
+                    }
+                },
                 seekIntervalSeconds = uiState.seekIntervalSeconds,
                 modifier = Modifier.fillMaxSize()
             )

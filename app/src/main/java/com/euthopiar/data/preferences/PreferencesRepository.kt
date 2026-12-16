@@ -100,6 +100,9 @@ class PreferencesRepository private constructor(private val context: Context) {
         val AUTO_PLAY_NEXT_EPISODE = booleanPreferencesKey("auto_play_next_episode")
         val SEEK_INTERVAL_SECONDS = intPreferencesKey("seek_interval_seconds")
         val PLAYER_ASPECT_RATIO = stringPreferencesKey("player_aspect_ratio")
+        // 1.9.2 Local-only sliding 2-hour player brightness memory (never cloud-synced)
+        val PLAYER_BRIGHTNESS_OVERRIDE = floatPreferencesKey("player_brightness_override")
+        val PLAYER_BRIGHTNESS_UPDATED_AT_MS = longPreferencesKey("player_brightness_updated_at_ms")
         val SUBTITLE_SIZE_SP = intPreferencesKey("subtitle_size_sp")
         val SUBTITLE_BACKGROUND_ENABLED = booleanPreferencesKey("subtitle_background_enabled")
         val SUBTITLE_COLOR = stringPreferencesKey("subtitle_color")
@@ -2203,6 +2206,32 @@ class PreferencesRepository private constructor(private val context: Context) {
                 val hiddenIds = hiddenCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
                 prefs[PreferencesKeys.HIDDEN_DEFAULT_AVATAR_IDS] = hiddenIds
             }
+        }
+    }
+
+    suspend fun getSavedPlayerBrightness(): Pair<Float, Long> {
+        val prefs = context.preferencesDataStore.data
+            .catch { exception ->
+                if (exception is IOException) emit(emptyPreferences()) else throw exception
+            }
+            .first()
+        val level = prefs[PreferencesKeys.PLAYER_BRIGHTNESS_OVERRIDE] ?: -1f
+        val updatedAtMs = prefs[PreferencesKeys.PLAYER_BRIGHTNESS_UPDATED_AT_MS] ?: 0L
+        return level to updatedAtMs
+    }
+
+    suspend fun setSavedPlayerBrightness(brightness: Float, updatedAtMs: Long = System.currentTimeMillis()) {
+        val clamped = brightness.coerceIn(0.01f, 1.0f)
+        context.preferencesDataStore.edit { prefs ->
+            prefs[PreferencesKeys.PLAYER_BRIGHTNESS_OVERRIDE] = clamped
+            prefs[PreferencesKeys.PLAYER_BRIGHTNESS_UPDATED_AT_MS] = updatedAtMs
+        }
+    }
+
+    suspend fun clearSavedPlayerBrightness() {
+        context.preferencesDataStore.edit { prefs ->
+            prefs.remove(PreferencesKeys.PLAYER_BRIGHTNESS_OVERRIDE)
+            prefs.remove(PreferencesKeys.PLAYER_BRIGHTNESS_UPDATED_AT_MS)
         }
     }
 

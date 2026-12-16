@@ -195,6 +195,7 @@ fun SupporterCosmeticsPreviewCard(
                     bannerKey = sceneKey,
                     requireEntitlementCheck = false,
                     animate = true,
+                    usePreviewTeaser = true,
                     topScrimAlpha = 0.22f,
                     bottomScrimAlpha = 0.80f,
                     horizontalLeftScrimAlpha = 0.56f,
@@ -282,6 +283,7 @@ fun SupporterCosmeticsPreviewCard(
                                 avatarKey = item.key,
                                 label = item.label,
                                 artUrl = item.artUrl,
+                                usePreviewTeaser = true,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(CircleShape),
@@ -414,6 +416,7 @@ fun SupporterCosmeticsPreviewCard(
                     PixelBannerBitmapImage(
                         bundled = resolved,
                         animate = false,
+                        usePreviewTeaser = true,
                         contentDescription = resolved.title,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -492,6 +495,7 @@ fun SupporterCosmeticsPreviewCard(
                             avatarKey = avatar.key,
                             label = avatar.label,
                             artUrl = avatar.artUrl,
+                            usePreviewTeaser = true,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(CircleShape),
@@ -876,6 +880,7 @@ fun ProfileCosmeticsTeaseBanner(
                     bannerKey = sceneKey,
                     requireEntitlementCheck = false,
                     animate = true,
+                    usePreviewTeaser = true,
                     topScrimAlpha = 0.20f,
                     bottomScrimAlpha = 0.78f,
                     horizontalLeftScrimAlpha = 0.62f,
@@ -924,6 +929,7 @@ fun ProfileCosmeticsTeaseBanner(
                             avatarKey = collectorAvatar.key,
                             label = collectorAvatar.label,
                             artUrl = collectorAvatar.artUrl,
+                            usePreviewTeaser = true,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(CircleShape),

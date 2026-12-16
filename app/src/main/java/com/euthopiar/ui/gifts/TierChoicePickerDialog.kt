@@ -184,6 +184,13 @@ fun TierChoicePickerDialog(
         }
     }
 
+    LaunchedEffect(grant.id, optionsBySlot) {
+        val keysToPrefetch = optionsBySlot.values.flatten().map { it.cosmeticKey }.distinct()
+        if (keysToPrefetch.isNotEmpty()) {
+            giftManager.ensureVaultAssetsCached(syncManager.giftClient, keysToPrefetch)
+        }
+    }
+
     val effectiveTargets = remember(requiredBySlot, optionsBySlot) {
         requiredBySlot.mapValues { (slotKey, quota) ->
             val unownedCount = optionsBySlot[slotKey].orEmpty().count { !it.alreadyOwned }
