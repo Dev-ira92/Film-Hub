@@ -2,6 +2,8 @@ package com.euthopiar.data.preferences
 
 import android.app.Activity
 import android.content.Context
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import androidx.test.core.app.ApplicationProvider
 import com.euthopiar.ui.util.findActivity
 import java.util.Locale
@@ -123,5 +125,31 @@ class AppLocaleManagerTest {
 
         repository.applySyncableSettings(mapOf("app_language_tag" to "unsupported-locale"))
         assertEquals("", repository.appLanguageTag.first())
+    }
+
+    @Test
+    fun localizedContextWrapper_propagatesLandscapeConfigAndUnwrapsActivityForOrientationControl() {
+        val activity = Robolectric.buildActivity(Activity::class.java).create().get()
+        val landscapeBase = Configuration(activity.resources.configuration).apply {
+            orientation = Configuration.ORIENTATION_LANDSCAPE
+            screenWidthDp = 844
+            screenHeightDp = 390
+        }
+        val (wrappedContext, localizedConfig) = AppLocaleManager.createLocalizedContextWrapper(
+            activityContext = activity,
+            tag = "en",
+            baseConfig = landscapeBase,
+        )
+
+        // Direct `as? Activity` fails on ContextWrapper, while `findActivity()` must always resolve the host Activity.
+        assertFalse(wrappedContext is Activity)
+        val resolved = wrappedContext.findActivity()
+        assertSame(activity, resolved)
+
+        resolved?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, activity.requestedOrientation)
+        assertEquals(Configuration.ORIENTATION_LANDSCAPE, localizedConfig.orientation)
+        assertEquals(844, localizedConfig.screenWidthDp)
+        assertEquals(390, localizedConfig.screenHeightDp)
     }
 }

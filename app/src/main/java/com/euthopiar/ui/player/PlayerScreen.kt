@@ -68,6 +68,7 @@ import com.euthopiar.ui.components.SecondaryButton
 import com.euthopiar.ui.components.VelvetAlertDialog
 import com.euthopiar.ui.components.ErrorState
 import com.euthopiar.ui.util.UserError
+import com.euthopiar.ui.util.findActivity
 import androidx.compose.ui.res.stringResource
 import com.euthopiar.R
 import androidx.compose.ui.text.TextStyle
@@ -108,7 +109,7 @@ fun PlayerScreen(
     viewModel: PlayerViewModel = viewModel()
 ) {
     val context = LocalContext.current
-    val activity = context as? Activity
+    val activity = remember(context) { context.findActivity() }
     val uiState by viewModel.uiState.collectAsState()
     val isInPip by PipController.isInPipMode.collectAsState()
     val isPipSupported by PipController.isPipSupported.collectAsState()

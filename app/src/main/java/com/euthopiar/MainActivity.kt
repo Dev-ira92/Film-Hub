@@ -193,7 +193,11 @@ class MainActivity : ComponentActivity() {
             }
             val baseConfig = LocalConfiguration.current
             val (localizedContext, localizedConfig) = remember(selectedLanguageTag, baseConfig) {
-                AppLocaleManager.createLocalizedContextWrapper(this@MainActivity, selectedLanguageTag)
+                AppLocaleManager.createLocalizedContextWrapper(
+                    activityContext = this@MainActivity,
+                    tag = selectedLanguageTag,
+                    baseConfig = baseConfig,
+                )
             }
             val resolvedLocale = remember(selectedLanguageTag, baseConfig) {
                 AppLocaleManager.resolveLocale(this@MainActivity, selectedLanguageTag)

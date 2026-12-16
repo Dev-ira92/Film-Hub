@@ -114,9 +114,10 @@ object AppLocaleManager {
     fun createLocalizedContextWrapper(
         activityContext: Context,
         tag: String,
+        baseConfig: Configuration = activityContext.resources.configuration,
     ): Pair<Context, Configuration> {
         val locale = resolveLocale(activityContext, tag)
-        val config = Configuration(activityContext.resources.configuration).apply {
+        val config = Configuration(baseConfig).apply {
             setLocale(locale)
             setLayoutDirection(locale)
         }

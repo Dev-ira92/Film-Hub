@@ -1,3 +1,11 @@
+### What's Fixed in Euthopiar v1.9.1
+
+**Video Player Hotfix**
+- Fixed a v1.9.0 regression where opening the video player kept the screen in portrait instead of automatically switching to immersive landscape (also restoring system bar hiding, keep-screen-on, and PiP action controls).
+- Fixed left-side vertical swipe brightness controls inside the player.
+- Improved instant landscape screen configuration syncing across all 8 in-app languages.
+---
+
 ### What's New in Euthopiar v1.9.0
 
 **Discover — Interactive AI Movie & Series Recommender**
