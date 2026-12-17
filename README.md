@@ -28,7 +28,8 @@
 
 [![Download APK](https://img.shields.io/badge/⬇%20%20DOWNLOAD%20APK-E50914?style=for-the-badge&logoColor=white&labelColor=141414)](https://github.com/TheARCreactorGUY/Euthopiar/releases/latest)
 [![All Releases](https://img.shields.io/badge/📦%20%20ALL%20RELEASES-141414?style=for-the-badge&logoColor=white&labelColor=E50914)](https://github.com/TheARCreactorGUY/Euthopiar/releases)
-[![Support](https://img.shields.io/badge/☕%20%20SUPPORT-FFDD00?style=for-the-badge&logoColor=black&labelColor=000000)](https://buymeacoffee.com/TheARCreactorGUY)
+[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white&labelColor=141414)](https://github.com/sponsors/TheARCreactorGUY)
+[![Support](https://img.shields.io/badge/☕%20%20SUPPORT-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black&labelColor=000000)](https://buymeacoffee.com/TheARCreactorGUY)
 
 </div>
 
@@ -41,7 +42,8 @@
   <a href="#-install-in-60-seconds">Install</a> ·
   <a href="#-build-from-source">Build</a> ·
   <a href="#-roadmap">Roadmap</a> ·
-  <a href="#-faq">FAQ</a>
+  <a href="#-faq">FAQ</a> ·
+  <a href="#-support-the-project">Sponsor</a>
 </p>
 
 <img src="https://capsule-render.vercel.app/api?type=rect&color=0:E50914,100:141414&height=3&section=header" width="100%" alt="divider"/>
@@ -275,15 +277,20 @@ Euthopiar works with Nuvio-compatible plugins. Add the manifest link in **Settin
 
 ## ☕ Support the Project
 
-Euthopiar is **free and open source**. If you enjoy it, buying me a coffee helps keep the app alive and growing!
+Euthopiar is **free and open source**, with no ads or paywalled streaming features. If you enjoy using it, sponsoring or buying a coffee helps cover server costs and keeps both the Mobile and Android TV apps growing!
 
 <div align="center">
 
-[![Buy Me A Coffee](https://img.shields.io/badge/☕%20%20BUY%20ME%20A%20COFFEE-FFDD00?style=for-the-badge&logoColor=black&labelColor=000000)](https://buymeacoffee.com/TheARCreactorGUY)
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white&labelColor=141414)](https://github.com/sponsors/TheARCreactorGUY)
+[![Buy Me A Coffee](https://img.shields.io/badge/☕%20%20BUY%20ME%20A%20COFFEE-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black&labelColor=000000)](https://buymeacoffee.com/TheARCreactorGUY)
+[![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white&labelColor=141414)](https://ko-fi.com/thearcreactorguy)
+[![PayPal](https://img.shields.io/badge/Donate-PayPal-0070BA?style=for-the-badge&labelColor=141414)](https://paypal.me/VanshSehgal10)
+
+<br/>
 
 <a href="https://buymeacoffee.com/TheARCreactorGUY"><img src="screenshots/bmc-qr.png" width="200" alt="Buy Me A Coffee QR code"/></a>
 
-*Scan the QR code or click the button above.*
+*Scan the Buy Me a Coffee QR code or pick your preferred platform above.*
 
 </div>
 
