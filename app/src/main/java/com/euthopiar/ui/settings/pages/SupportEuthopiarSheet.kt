@@ -529,7 +529,7 @@ fun SupportEuthopiarSheet(
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.qr_donation),
-                                contentDescription = "Support Euthopiar QR Code",
+                                contentDescription = "Support FILM-HUB QR Code",
                                 modifier = Modifier.size(156.dp)
                             )
                         }

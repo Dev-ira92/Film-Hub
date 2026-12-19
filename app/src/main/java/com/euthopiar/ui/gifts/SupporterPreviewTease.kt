@@ -517,7 +517,7 @@ fun SupporterCosmeticsPreviewCard(
                 .padding(14.dp),
         ) {
             Text(
-                text = "Keep Euthopiar free and ad-free",
+                text = "Keep FILM-HUB free and ad-free",
                 style = TextStyle(
                     fontFamily = AppFontFamily,
                     fontWeight = FontWeight.SemiBold,
@@ -981,7 +981,7 @@ fun ProfileCosmeticsTeaseBanner(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "Included when you support Euthopiar.",
+                    text = "Included when you support FILM-HUB.",
                     style = AppGlassTypography.caption.copy(
                         fontSize = 11.sp,
                         color = EuthopiarColors.TextWhite54,
