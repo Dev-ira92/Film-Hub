@@ -267,7 +267,7 @@ Euthopiar works with Nuvio-compatible plugins and Stremio addons. Paste a manife
 
 ## ☕ Support the Project
 
-Euthopiar is **free and open source**, with zero ads or paywalled streaming features. If you enjoy using it, sponsoring or buying a coffee helps cover infrastructure costs and keeps both Mobile and Android TV growing!
+Euthopiar is ** free and open source**, with zero ads or paywalled streaming features. If you enjoy using it, sponsoring or buying a coffee helps cover infrastructure costs and keeps both Mobile and Android TV growing!
 
 <div align="center">
 
